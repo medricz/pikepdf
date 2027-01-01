@@ -1748,6 +1748,30 @@ def test_numbered_rdf_items_are_xmp_array_items():
             assert meta['dc:creator'] == ['Alice', 'Bob']
 
 
+@pytest.mark.parametrize(
+    'array, subject',
+    [
+        ('<rdf:Seq><rdf:li/></rdf:Seq>', None),
+        ('<rdf:Bag><rdf:li/></rdf:Bag>', None),
+        ('<rdf:Seq><rdf:li/><rdf:li>Report</rdf:li></rdf:Seq>', 'Report'),
+        ('<rdf:Bag><rdf:li/><rdf:li>Report</rdf:li></rdf:Bag>', 'Report'),
+    ],
+)
+@pytest.mark.filterwarnings('ignore:Merging elements')
+def test_empty_array_item_in_description(array, subject):
+    packet = _xmp_packet(
+        '<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        f'<dc:description>{array}</dc:description>'
+        '</rdf:Description>'
+    )
+    with _pdf_with_xmp(packet) as pdf:
+        pdf.docinfo['/Subject'] = 'Old'
+        with pdf.open_metadata() as meta:
+            meta['dc:title'] = 'Edited title'
+        assert pdf.docinfo['/Title'] == 'Edited title'
+        assert pdf.docinfo.get('/Subject') == subject
+
+
 def _alt_items(xmp: XmpDocument, key: str) -> list[tuple[str | None, str | None]]:
     """Return the (xml:lang, text) of each item of a language alternative."""
     node = next(xmp._get_elements(key))[0]

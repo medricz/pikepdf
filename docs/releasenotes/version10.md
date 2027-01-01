@@ -85,6 +85,9 @@ the architecture notes on thread safety.
   `canvas.do.dashes(3)`, made a solid line because each gap had no length; the gaps
   are now as long as the dashes. A `Decimal` wrote an invalid operator.
   Added {meth}`pikepdf.canvas.ContentStreamBuilder.stroke`.
+- Fixed `TypeError` when closing {meth}`pikepdf.Pdf.open_metadata` on a file whose
+  XMP title or description is an `rdf:Seq` or `rdf:Bag` with an empty item, as
+  PDFCreator 1.9 writes for a document with no subject.
 
 ## v10.21.0
 

@@ -254,6 +254,9 @@ class PdfMetadata(MutableMapping[str, Any]):
                         "An error occurred while updating DocumentInfo field "
                         f"{docinfo_name} from XMP {qname} with value {value}"
                     ) from e
+            if isinstance(value, list | set) and None in value:
+                # An empty rdf:li is read as None
+                value = type(value)(v for v in value if v is not None) or None
             if value is None:
                 if docinfo_name in self._pdf.docinfo:
                     del self._pdf.docinfo[docinfo_name]
