@@ -11,6 +11,7 @@
  * objecthandle_repr_inner cannot cannot use references because it calls itself.
  */
 
+#include "object.h"
 #include "pikepdf.h"
 
 #include <string>
@@ -300,6 +301,16 @@ static void objecthandle_repr_inner(std::string &out, // accumulates the result
     }
 }
 
+// Names don't have to be valid UTF-8. Show their invalid bytes like repr() of the
+// str that keys() returns for them, for example \udc80 for the byte 0x80. An object
+// can't be created from a str with such escapes, so its repr() is in <>.
+static std::string escape_invalid_utf8(std::string const &s)
+{
+    py::bytes escaped = py::borrow<py::bytes>(
+        safe_decode(s).attr("encode")("utf-8", "backslashreplace"));
+    return std::string(static_cast<const char *>(escaped.data()), escaped.size());
+}
+
 std::string objecthandle_repr(QPDFObjectHandle h)
 {
     // While we would normally expect a repr function to be a constant,
@@ -320,7 +331,9 @@ std::string objecthandle_repr(QPDFObjectHandle h)
     if (h.isScalar() || h.isOperator()) {
         // qpdf does not consider Operator a scalar but it is as far we
         // are concerned here
-        return objecthandle_repr_typename_and_value(h, explicit_mode);
+        std::string scalar = objecthandle_repr_typename_and_value(h, explicit_mode);
+        std::string escaped = escape_invalid_utf8(scalar);
+        return escaped == scalar ? scalar : "<" + escaped + ">";
     }
 
     std::set<QPDFObjGen> visited;
@@ -337,12 +350,13 @@ std::string objecthandle_repr(QPDFObjectHandle h)
         output = inner;
         pure_expr = false;
     }
+    std::string escaped = escape_invalid_utf8(output);
 
-    if (pure_expr) {
+    if (pure_expr && escaped == output) {
         // The output contains no external or parent objects so this object
         // can be output as a Python expression and rebuild with repr(output)
         return output;
     }
     // Output cannot be fully described in a Python expression
-    return std::string("<") + output + ">";
+    return "<" + escaped + ">";
 }

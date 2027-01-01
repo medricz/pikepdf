@@ -11,7 +11,7 @@ from hypothesis import example, given
 from hypothesis.strategies import binary
 
 import pikepdf
-from pikepdf import Array, Dictionary, Name, Operator, String
+from pikepdf import Array, Dictionary, Name, Object, Operator, String
 
 
 def test_repr_dict():
@@ -145,3 +145,17 @@ def test_repr_stream(data):
             assert dequote(repr(data)) in dequote(repr(pdf.Root.Stream))
         else:
             assert dequote(repr(data)[:18]) in dequote(repr(pdf.Root.Stream))
+
+
+def test_name_not_utf8():
+    d = Object.parse(b'<< /A#80 [ /B#e7 ] /Type /C#ff >>')
+    # In <>, because a str with such escapes can't be turned back into a name
+    assert repr(d['/A\udc80'][0]) == r'<pikepdf.Name("/B\udce7")>'
+    assert repr(d) == (
+        '<pikepdf.Dictionary(Type="/C\\udcff")({\n'
+        '  "/A\\udc80": [ "/B\\udce7" ],\n'
+        '  "/Type": "/C\\udcff"\n'
+        '})>'
+    )
+    assert str(d) == repr(d)
+    assert str(Dictionary(E=Name.é)) == 'pikepdf.Dictionary({\n  "/E": "/é"\n})'

@@ -101,6 +101,11 @@ the architecture notes on thread safety.
   index that is before the first page. It was counted from the end a second time,
   so the last five pages of a three-page document, `range(-5, 0)`, gave five
   pages, with pages 2 and 3 copied twice.
+- Fixed `repr()` of objects that contain a name that isn't valid UTF-8, such as a
+  font name in GBK. It raised `UnicodeDecodeError`, so such a page or dictionary
+  could not be printed. The bytes that aren't valid UTF-8 are now shown as surrogate
+  escapes, as `Dictionary.keys()` returns them, and the whole `repr()` is in angle
+  brackets, because it can't be evaluated.
 
 ## v10.21.0
 
