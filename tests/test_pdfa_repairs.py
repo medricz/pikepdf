@@ -617,6 +617,14 @@ def test_base_encoding_declined_for_changed_glyph():
     assert '/BaseEncoding' not in pdf.pages[0].Resources.Font.F1.Encoding
 
 
+@pytest.mark.parametrize('array', [b"[[(H)] TJ [(')] TJ]", b"[(H) - [(')]]"])
+def test_base_encoding_declined_for_operator_in_array(array):
+    # A viewer can show the 0x27, which would change as above
+    pdf = _without_base_encoding([72, Name.H])
+    pdf.pages[0].Contents.write(b'BT /F1 12 Tf ' + array + b' TJ ET')
+    assert add_truetype_base_encodings(pdf) == 0
+
+
 def test_base_encoding_quote_in_differences():
     pdf = _without_base_encoding([39, Name.quoteright], text=b"Hel'lo")
     assert add_truetype_base_encodings(pdf) == 1

@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Literal, NamedTuple, TypeAlias
 
 import pikepdf
+from pikepdf.models._content_stream import _parse_content_stream
 from pikepdf.pdfa._shallow import pdf_repr
 
 MAX_CID = 65535
@@ -491,7 +492,7 @@ def parse_embedded_cmap(stream: pikepdf.Stream) -> EmbeddedCMap:
     try:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter('always')
-            instructions = pikepdf.parse_content_stream(stream, '')
+            instructions = _parse_content_stream(stream, strict=True)
     except (pikepdf.PdfError, ValueError, TypeError) as e:
         raise CMapError(f"cannot parse the CMap: {e}", 'syntax') from e
     if caught:

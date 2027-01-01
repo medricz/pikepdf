@@ -18,6 +18,7 @@ from collections import defaultdict
 
 import pikepdf
 from pikepdf import Array, Dictionary, Name, Stream, String
+from pikepdf.models._content_stream import _parse_content_stream
 
 TEXT_SHOWING = frozenset({'Tj', "'", '"', 'TJ'})
 
@@ -43,7 +44,7 @@ class _Scan:
         try:
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter('always')
-                instructions = pikepdf.parse_content_stream(content)
+                instructions = _parse_content_stream(content, strict=True)
         except (pikepdf.PdfError, TypeError, ValueError) as e:
             raise _Incomplete from e
         if caught:

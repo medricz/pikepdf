@@ -1457,8 +1457,8 @@ void init_object_methods(locked_class_<QPDFObjectHandle> &object)
             py::arg("stream"),
             py::arg("description") = "")
         .def("_parse_page_contents_grouped",
-            [](QPDFObjectHandle &h, std::string const &whitelist) {
-                OperandGrouper og(whitelist, h.getKey("/Resources"));
+            [](QPDFObjectHandle &h, std::string const &whitelist, bool strict) {
+                OperandGrouper og(whitelist, h.getKey("/Resources"), strict);
                 h.parsePageContents(&og);
                 if (!og.getWarning().empty())
                     python_warning(og.getWarning().c_str());
@@ -1471,13 +1471,13 @@ void init_object_methods(locked_class_<QPDFObjectHandle> &object)
                 QPDFObjectHandle::parseContentStream(h, callbacks);
             })
         .def_static("_parse_stream_grouped",
-            [](QPDFObjectHandle &h, std::string const &whitelist) {
+            [](QPDFObjectHandle &h, std::string const &whitelist, bool strict) {
                 // A content stream (e.g. a Form XObject) may carry its own
                 // /Resources, used to resolve inline images' named colour spaces.
                 QPDFObjectHandle resources;
                 if (h.isStream())
                     resources = h.getDict().getKey("/Resources");
-                OperandGrouper og(whitelist, resources);
+                OperandGrouper og(whitelist, resources, strict);
                 QPDFObjectHandle::parseContentStream(h, &og);
                 if (!og.getWarning().empty())
                     python_warning(og.getWarning().c_str());

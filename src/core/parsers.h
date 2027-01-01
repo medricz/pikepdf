@@ -25,7 +25,11 @@ public:
 
 class ContentStreamInstruction {
 public:
-    ContentStreamInstruction(ObjectList operands, QPDFObjectHandle operator_);
+    // An operator nested in an operand is an error, unless operator_warning is
+    // given; it then receives a warning about the malformed content stream.
+    ContentStreamInstruction(ObjectList operands,
+        QPDFObjectHandle operator_,
+        std::string *operator_warning = nullptr);
     virtual ~ContentStreamInstruction() = default;
 
     ObjectList operands;
@@ -108,11 +112,12 @@ protected:
         std::string const &op) = 0;
     virtual void handle_inline_image(ContentStreamInlineImage csii) = 0;
 
+    std::string warning_;
+
 private:
     ObjectList tokens_;
     bool parsing_inline_image_ = false;
     ObjectList inline_metadata_;
-    std::string warning_;
     // The /Resources in scope for this content stream, forwarded to inline
     // images so they can resolve named colour spaces. Null when unavailable.
     QPDFObjectHandle resources_;
@@ -122,8 +127,9 @@ private:
 // those whose operators are in a whitelist.
 class OperandGrouper : public InstructionGrouper {
 public:
+    // If strict, an operator nested in an operand is an error, not a warning
     OperandGrouper(
-        const std::string &operators, QPDFObjectHandle resources = QPDFObjectHandle());
+        const std::string &operators, QPDFObjectHandle resources, bool strict);
 
     py::list getInstructions() const;
 
@@ -136,6 +142,7 @@ protected:
 
 private:
     std::set<std::string> whitelist_;
+    bool strict_;
     py::list instructions_;
 };
 

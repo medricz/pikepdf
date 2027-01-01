@@ -90,6 +90,17 @@ def parse_content_stream(
         of (operand, operator) tuples. The returned items are duck-type compatible
         with the previous returned items.
     """
+    return _parse_content_stream(page_or_stream, operators)
+
+
+def _parse_content_stream(
+    page_or_stream: Object | Page, operators: str = '', *, strict: bool = False
+) -> list[ContentStreamInstructions]:
+    """Parse a content stream as parse_content_stream() does.
+
+    If strict, an operator in an array or dictionary raises TypeError. Otherwise,
+    it only causes a warning, which another thread may catch.
+    """
     if not isinstance(page_or_stream, Object | Page):
         raise TypeError("stream must be a pikepdf.Object or pikepdf.Page")
 
@@ -108,13 +119,13 @@ def parse_content_stream(
             page = page_or_stream
             instructions = cast(
                 list[ContentStreamInstructions],
-                page._parse_page_contents_grouped(operators),
+                page._parse_page_contents_grouped(operators, strict),
             )
         else:
             stream = page_or_stream
             instructions = cast(
                 list[ContentStreamInstructions],
-                Object._parse_stream_grouped(stream, operators),
+                Object._parse_stream_grouped(stream, operators, strict),
             )
     except PdfError as e:
         if 'supposed to be a stream or an array' in str(e):

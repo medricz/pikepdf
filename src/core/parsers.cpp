@@ -27,7 +27,7 @@ void PyParserCallbacks::handleEOF()
 }
 
 // NOLINTNEXTLINE(misc-no-recursion): bounded by StackGuard
-static void check_operand(QPDFObjectHandle obj)
+static void check_operand(QPDFObjectHandle obj, std::string *operator_warning)
 {
     StackGuard sg(" check_operand");
     switch (obj.getTypeCode()) {
@@ -45,7 +45,7 @@ static void check_operand(QPDFObjectHandle obj)
                 "Indirect arrays are not allowed in content stream instructions");
         }
         for (auto &inner : obj.aitems()) {
-            check_operand(inner);
+            check_operand(inner, operator_warning);
         }
         break;
     }
@@ -55,10 +55,18 @@ static void check_operand(QPDFObjectHandle obj)
                 "Indirect dictionaries are not allowed in content stream instructions");
         }
         for (auto &kv : obj.ditems()) {
-            check_operand(kv.second);
+            check_operand(kv.second, operator_warning);
         }
         break;
     }
+    case qpdf_object_type_e::ot_operator:
+        if (operator_warning) {
+            // Don't replace a warning that content was dropped
+            if (operator_warning->empty())
+                *operator_warning = "Operator in an array or dictionary";
+            break;
+        }
+        [[fallthrough]];
     default: {
         throw py::type_error("Only scalar types, arrays, and dictionaries are allowed "
                              "in content streams.");
@@ -66,20 +74,21 @@ static void check_operand(QPDFObjectHandle obj)
     }
 }
 
-static void check_objects_in_operands(std::vector<QPDFObjectHandle> &operands)
+static void check_objects_in_operands(
+    std::vector<QPDFObjectHandle> &operands, std::string *operator_warning = nullptr)
 {
     for (QPDFObjectHandle &obj : operands) {
-        check_operand(obj);
+        check_operand(obj, operator_warning);
     }
 }
 
 ContentStreamInstruction::ContentStreamInstruction(
-    ObjectList operands, QPDFObjectHandle operator_)
+    ObjectList operands, QPDFObjectHandle operator_, std::string *operator_warning)
     : operands(operands), operator_(operator_)
 {
     if (!operator_.isOperator())
         throw py::type_error("operator parameter must be a pikepdf.Operator");
-    check_objects_in_operands(operands);
+    check_objects_in_operands(operands, operator_warning);
 }
 
 static QPDF *first_owner(ObjectList const &objects)
@@ -193,8 +202,9 @@ void InstructionGrouper::handleEOF()
         warning_ = "Unexpected end of stream";
 }
 
-OperandGrouper::OperandGrouper(const std::string &operators, QPDFObjectHandle resources)
-    : InstructionGrouper(resources)
+OperandGrouper::OperandGrouper(
+    const std::string &operators, QPDFObjectHandle resources, bool strict)
+    : InstructionGrouper(resources), strict_(strict)
 {
     std::istringstream f(operators);
     f.imbue(std::locale::classic());
@@ -217,7 +227,12 @@ bool OperandGrouper::accepts(std::string const &op) const
 void OperandGrouper::handle_instruction(
     ObjectList &operands, QPDFObjectHandle const &operator_, std::string const &op)
 {
-    instructions_.append(ContentStreamInstruction(operands, operator_));
+    // qpdf reads a malformed number in an array, such as the "-" in
+    // [(A) - (B)] TJ, as an operator. Keep it and warn, so one bad token does not
+    // make the whole content stream unreadable. The PDF/A code is strict: it must
+    // not accept such a stream.
+    instructions_.append(
+        ContentStreamInstruction(operands, operator_, strict_ ? nullptr : &warning_));
 }
 
 void OperandGrouper::handle_inline_image(ContentStreamInlineImage csii)
@@ -554,8 +569,9 @@ public:
 };
 
 // Groups a content stream into instructions exactly as OperandGrouper does
-// (so parse errors and warnings are the same as parse_content_stream's), and
-// checks each instruction as it is completed.
+// (so parse errors and warnings are the same as parse_content_stream's, except
+// that an operator in an array or dictionary is an error here), and checks each
+// instruction as it is completed.
 class ContentCheckCallbacks : public InstructionGrouper {
 public:
     ContentCheckCallbacks(ContentChecker const &checker, QPDFObjectHandle resources)

@@ -95,7 +95,7 @@ class Object:
     def _inline_image_raw_bytes(self) -> bytes: ...
     def _emplace(self, other: Object, retain: list[str]) -> None: ...
     def _parse_page_contents_grouped(
-        self, whitelist: str, /
+        self, whitelist: str, strict: bool, /
     ) -> list[tuple[Collection[Object | PdfInlineImage], Operator]]: ...
     @staticmethod
     def _parse_stream(stream: Object, parser: StreamParser, /) -> None:
@@ -105,7 +105,7 @@ class Object:
         """
     @staticmethod
     def _parse_stream_grouped(
-        stream: Object, whitelist: str, /
+        stream: Object, whitelist: str, strict: bool, /
     ) -> list[tuple[Collection[Object | PdfInlineImage], Operator]]: ...
     # No such method exists at runtime
     def _repr_mimebundle_(self, include=None, exclude=None) -> dict | None: ...  # type: ignore[no-untyped-def,type-arg]

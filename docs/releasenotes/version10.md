@@ -101,6 +101,11 @@ the architecture notes on thread safety.
   index that is before the first page. It was counted from the end a second time,
   so the last five pages of a three-page document, `range(-5, 0)`, gave five
   pages, with pages 2 and 3 copied twice.
+- {func}`pikepdf.parse_content_stream` no longer raises `TypeError` for a whole page
+  because of one malformed number in an array, such as `[(A) - (B)] TJ`. It now
+  warns, and keeps the number as a {class}`pikepdf.Operator` in the array. Outside of
+  arrays and dictionaries, malformed numbers were already kept as an operator, without
+  a warning.
 
 ## v10.21.0
 

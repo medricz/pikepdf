@@ -230,6 +230,15 @@ def test_cmap_errors(pdf, body, reason):
     assert e.value.reason == reason
 
 
+@pytest.mark.parametrize('body', [b'/XUID [1 - 3] def\n', b'/Meta << /N - >> def\n'])
+def test_cmap_operator_in_operand_is_error(pdf, body):
+    codespace = b'1 begincodespacerange <0000> <FFFF> endcodespacerange\n'
+    # An error of the parser, not its warning, which another thread could catch
+    with pytest.raises(CMapError, match='cannot parse the CMap: Only scalar') as e:
+        parse_embedded_cmap(cmap_stream(pdf, codespace + body))
+    assert e.value.reason == 'syntax'
+
+
 @pytest.mark.parametrize(
     'body, message',
     [

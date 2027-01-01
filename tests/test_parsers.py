@@ -28,6 +28,7 @@ from pikepdf import (
 )
 from pikepdf._core import StreamParser
 from pikepdf.models import PdfParsingError
+from pikepdf.models._content_stream import _parse_content_stream
 from pikepdf.objects import Array
 
 # pylint: disable=useless-super-delegation,redefined-outer-name
@@ -344,6 +345,49 @@ def test_well_formed_inline_image_does_not_warn(operators):
     with warnings.catch_warnings():
         warnings.simplefilter('error')
         parse_content_stream(stream, operators=operators)
+
+
+@pytest.mark.parametrize(
+    'array, bad_token',
+    [(b'[(A) - (B)]', '-'), (b'[(A) 0.000-5013 (B)]', '0.000-5013')],
+)
+def test_operator_in_array_operand(array, bad_token):
+    pdf = pikepdf.new()
+    stream = pdf.make_stream(b'BT ' + array + b' TJ ET')
+    with pytest.warns(UserWarning, match='Operator in an array'):
+        instructions = parse_content_stream(stream)
+    assert [str(i.operator) for i in instructions] == ['BT', 'TJ', 'ET']
+    (operand,) = instructions[1].operands
+    assert list(operand) == [
+        pikepdf.String('A'),
+        Operator(bad_token),
+        pikepdf.String('B'),
+    ]
+    assert f'pikepdf.Operator("{bad_token}")' in repr(operand)
+
+    # It is written back as it was read
+    pdf_bytes = unparse_content_stream(instructions)
+    assert bad_token.encode() in pdf_bytes
+    with pytest.warns(UserWarning, match='Operator in an array'):
+        again = parse_content_stream(pdf.make_stream(pdf_bytes))
+    assert unparse_content_stream(again) == pdf_bytes
+
+
+@pytest.mark.parametrize('content', [b'BI EI [-] TJ', b'[-] TJ BI EI'])
+def test_operator_in_array_and_dropped_image(content):
+    pdf = pikepdf.new()
+    with pytest.warns(UserWarning, match='Malformed inline image'):
+        (instruction,) = parse_content_stream(pdf.make_stream(content))
+    assert str(instruction.operator) == 'TJ'
+
+
+def test_operator_in_array_strict():
+    pdf = pikepdf.new()
+    page = pdf.add_blank_page()
+    page.Contents = pdf.make_stream(b'[(A) - (B)] TJ')
+    for content in page, page.Contents:
+        with pytest.raises(TypeError, match='Only scalar types'):
+            _parse_content_stream(content, strict=True)
 
 
 class TestMalformedContentStreamInstructions:
